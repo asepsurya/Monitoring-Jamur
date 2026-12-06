@@ -12,9 +12,22 @@ use Illuminate\View\View;
 
 class DeviceSettingController extends Controller
 {
+    /**
+     * Pastikan user berhak mengakses perangkat (admin boleh semua).
+     */
+    private function authorizeDevice(Device $device): void
+    {
+        $user = request()->user();
+        abort_unless($user->isAdmin() || $device->user_id === $user->id, 403);
+    }
+
     public function edit(Device $device): View
     {
-        $devices = Device::query()->orderBy('id')->get();
+        $this->authorizeDevice($device);
+
+        $devices = Device::query()
+            ->when(! request()->user()->isAdmin(), fn ($q) => $q->where('user_id', request()->user()->id))
+            ->orderBy('id')->get();
 
         return view('devices.settings', [
             'device' => $device,
@@ -36,6 +49,8 @@ class DeviceSettingController extends Controller
         // Jika kode perangkat sudah ada, jangan buat baru — buka pengaturannya.
         $existing = Device::query()->where('code', $code)->first();
         if ($existing) {
+            $this->authorizeDevice($existing);
+
             return redirect()
                 ->route('devices.settings', $existing)
                 ->with('success', "Perangkat {$existing->name} ({$code}) sudah terdaftar. Halaman pengaturan dibuka.");
@@ -44,6 +59,7 @@ class DeviceSettingController extends Controller
         $device = Device::create([
             ...$validated,
             'code' => $code,
+            'user_id' => $request->user()->id,
             'api_token' => Device::generateApiToken(),
         ]);
 
@@ -54,6 +70,7 @@ class DeviceSettingController extends Controller
 
     public function update(Request $request, Device $device): RedirectResponse
     {
+        $this->authorizeDevice($device);
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'location' => ['nullable', 'string', 'max:255'],
@@ -64,7 +81,14 @@ class DeviceSettingController extends Controller
             'rh_off_threshold' => ['required', 'numeric', 'between:0,100', 'gte:rh_on_threshold'],
             'telemetry_interval_ms' => ['required', 'integer', 'between:500,3600000'],
             'offline_timeout_seconds' => ['required', 'integer', 'between:10,86400'],
-            'control_mode' => ['required', 'string', Rule::in([Device::MODE_AUTO, Device::MODE_MANUAL])],
+            'temp_relay_on_seconds' => ['required', 'integer', 'between:10,86400'],
+            'temp_relay2_on_seconds' => ['required', 'integer', 'between:10,86400'],
+            'control_mode' => ['required', 'string', Rule::in([
+                Device::MODE_AUTO,
+                Device::MODE_MANUAL,
+                Device::MODE_TEMP,
+                Device::MODE_TEMP_TIMED,
+            ])],
             'manual_relay_temp' => ['sometimes', 'boolean'],
             'manual_relay_rh' => ['sometimes', 'boolean'],
         ], [
@@ -87,6 +111,8 @@ class DeviceSettingController extends Controller
 
     public function regenerateToken(Device $device): RedirectResponse
     {
+        $this->authorizeDevice($device);
+
         $device->update([
             'api_token' => Device::generateApiToken(),
         ]);
@@ -97,11 +123,35 @@ class DeviceSettingController extends Controller
     }
 
     /**
+     * Klaim perangkat yang online & belum dimiliki ke akun user yang sedang login.
+     * Dipakai saat user memilih perangkat dari daftar "Perangkat Tersedia".
+     */
+    public function claim(Device $device): RedirectResponse
+    {
+        $user = request()->user();
+
+        if ($device->user_id !== null && $device->user_id !== $user->id) {
+            return back()->with('error', 'Perangkat sudah dihubungkan ke akun lain.');
+        }
+
+        if ($device->user_id === null) {
+            $device->user_id = $user->id;
+            $device->save();
+
+            return back()->with('success', "Perangkat {$device->name} berhasil dihubungkan ke akun Anda.");
+        }
+
+        return back()->with('success', "Perangkat {$device->name} sudah terhubung ke akun Anda.");
+    }
+
+    /**
      * Nyalakan/matikan salah satu relay secara manual dari dashboard.
      * Otomatis mengubah mode kontrol ke MANUAL agar perangkat mengikuti override.
      */
     public function updateRelay(Request $request, Device $device): RedirectResponse|JsonResponse
     {
+        $this->authorizeDevice($device);
+
         $validated = $request->validate([
             'relay' => ['required', Rule::in(['temp', 'rh'])],
             'state' => ['required', 'boolean'],
@@ -145,8 +195,15 @@ class DeviceSettingController extends Controller
      */
     public function setMode(Request $request, Device $device): RedirectResponse|JsonResponse
     {
+        $this->authorizeDevice($device);
+
         $validated = $request->validate([
-            'mode' => ['required', Rule::in([Device::MODE_AUTO, Device::MODE_MANUAL])],
+            'mode' => ['required', Rule::in([
+                Device::MODE_AUTO,
+                Device::MODE_MANUAL,
+                Device::MODE_TEMP,
+                Device::MODE_TEMP_TIMED,
+            ])],
         ]);
 
         $device->control_mode = $validated['mode'];
@@ -171,6 +228,8 @@ class DeviceSettingController extends Controller
 
     public function destroy(Device $device): RedirectResponse
     {
+        $this->authorizeDevice($device);
+
         $name = $device->name;
         $code = $device->code;
 

@@ -75,7 +75,10 @@
                 </a>
 
                 @php
-                    $settingsDevice = $activeDevice ?? $device ?? null;
+                    $settingsDevice = $activeDevice
+                        ?? $device
+                        ?? (isset($devices) && $devices->isNotEmpty() ? $devices->first() : null)
+                        ?? (Auth::check() ? Auth::user()->devices()->orderBy('id')->first() : null);
                 @endphp
                 @if($settingsDevice)
                     <a href="{{ route('devices.settings', $settingsDevice) }}"
@@ -89,6 +92,16 @@
                     </a>
                 @endif
 
+                @if(Auth::user()->isAdmin())
+                    <a href="{{ route('admin.users') }}"
+                       class="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition sm:h-9 sm:px-3 sm:text-sm {{ request()->routeIs('admin.*') ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800' }}">
+                        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-2.13a4 4 0 11-8 0 4 4 0 018 0zm6 0a3 3 0 11-6 0" />
+                        </svg>
+                        <span class="hidden sm:inline">Pengguna</span>
+                    </a>
+                @endif
+
                 {{-- Dark Mode Toggle --}}
                 <button type="button" id="theme-toggle" aria-label="Ganti Tema Gelap/Terang"
                         class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 sm:h-9 sm:w-9">
@@ -99,6 +112,29 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
                     </svg>
                 </button>
+
+                {{-- Profile --}}
+                <a href="{{ route('profile.edit') }}" title="Profil"
+                   class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 sm:h-9 sm:w-9 {{ request()->routeIs('profile.*') ? 'ring-2 ring-emerald-500' : '' }}">
+                    @if(Auth::user()->avatar)
+                        <img src="{{ Auth::user()->avatar }}" alt="Avatar" class="h-full w-full object-cover">
+                    @else
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        </svg>
+                    @endif
+                </a>
+
+                {{-- Logout --}}
+                <form action="{{ route('logout') }}" method="POST">
+                    @csrf
+                    <button type="submit" title="Keluar"
+                            class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 sm:h-9 sm:w-9">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a4 4 0 01-4 4H6a4 4 0 01-4-4V7a4 4 0 014-4h3a4 4 0 014 4v1" />
+                        </svg>
+                    </button>
+                </form>
             </div>
         </div>
     </nav>
@@ -134,7 +170,7 @@
 
     {{-- Mobile Bottom Navigation Menu --}}
     @php
-        $bottomCols = $settingsDevice ? 'grid-cols-4' : 'grid-cols-3';
+        $bottomCols = $settingsDevice ? 'grid-cols-5' : 'grid-cols-4';
     @endphp
     <nav aria-label="Navigasi Mobile" class="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 sm:hidden">
         <div class="mx-auto grid {{ $bottomCols }} max-w-md px-1 py-1.5">
@@ -144,6 +180,14 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                 </svg>
                 <span>Dashboard</span>
+            </a>
+
+            <a href="{{ route('profile.edit') }}"
+               class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition {{ request()->routeIs('profile.*') ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white' }}">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+                <span>Profil</span>
             </a>
 
             <button type="button" id="notif-btn-mobile"
@@ -238,11 +282,11 @@
             const desktopList = document.getElementById('notif-list-desktop');
             const mobileList = document.getElementById('notif-list-mobile');
             try {
-                const res = await fetch('/api/v1/alerts?limit=10');
+                const res = await fetch('/notifications/alerts?limit=10');
                 if (!res.ok) return;
                 const json = await res.json();
                 const alerts = json.data || [];
-                const activeCount = alerts.filter(a => !a.is_resolved).length;
+                const activeCount = (typeof json.active_count === 'number') ? json.active_count : alerts.filter(a => !a.is_resolved).length;
 
                 ['notif-badge-desktop', 'notif-badge-mobile'].forEach(id => {
                     const badge = document.getElementById(id);
@@ -309,6 +353,56 @@
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') closeNotifPanels();
         });
+
+        async function loadAvailableDevices() {
+            const panel = document.getElementById('available-devices-panel');
+            if (!panel) return;
+            try {
+                const res = await fetch('/notifications/available-devices');
+                if (!res.ok) return;
+                const json = await res.json();
+                const devices = json.data || [];
+                if (!devices.length) {
+                    panel.innerHTML = '';
+                    return;
+                }
+                const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+                panel.innerHTML = `
+                    <div class="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm dark:border-emerald-800 dark:bg-emerald-950/30 sm:mb-6 sm:p-5">
+                        <div class="mb-3 flex items-start gap-2.5">
+                            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/70 dark:text-emerald-300">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.14 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" /></svg>
+                            </span>
+                            <div>
+                                <h2 class="text-sm font-bold text-slate-900 dark:text-white sm:text-base">Perangkat Tersedia untuk Dihubungkan</h2>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Perangkat online yang belum terhubung ke akun mana pun. Hanya muncul bila terhubung ke WiFi yang sama. Cocokkan SSID, lalu klik Hubungkan.</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                            ${devices.map(d => `
+                                <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                                    <div class="space-y-1.5 text-xs">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-semibold text-slate-900 dark:text-white">${escapeNotifHtml(d.name)}</span>
+                                            <span class="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">${escapeNotifHtml(d.code)}</span>
+                                        </div>
+                                        <p class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><span class="text-slate-400">SSID:</span><span class="font-medium">${escapeNotifHtml(d.ssid || '-')}</span></p>
+                                        <p class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"><span>RSSI: ${(d.rssi !== null && d.rssi !== undefined) ? d.rssi + ' dBm' : '-'}</span>${(d.speed !== null && d.speed !== undefined) ? ` &bull; ${d.speed} Mbps` : ''}</p>
+                                    </div>
+                                    <form action="/devices/${d.id}/claim" method="POST" class="mt-3">
+                                        <input type="hidden" name="_token" value="${token}">
+                                        <button type="submit" class="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700">Hubungkan</button>
+                                    </form>
+                                </div>`).join('')}
+                        </div>
+                    </div>`;
+            } catch (e) { }
+        }
+
+        loadNotifPanels();
+        loadAvailableDevices();
+        setInterval(loadNotifPanels, 5000);
+        setInterval(loadAvailableDevices, 3000);
     </script>
     @stack('scripts')
 </body>

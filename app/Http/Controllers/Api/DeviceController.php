@@ -7,6 +7,7 @@ use App\Http\Requests\Api\DeviceCommandRequest;
 use App\Http\Requests\Api\RegisterDeviceRequest;
 use App\Models\Device;
 use App\Services\DeviceStatusService;
+use App\Services\EnergyService;
 use App\Services\Monitoring\DemoSimulator;
 use App\Services\Monitoring\ExternalApiService;
 use App\Services\Monitoring\MonitoringMode;
@@ -22,14 +23,22 @@ class DeviceController extends Controller
     public function register(RegisterDeviceRequest $request): JsonResponse
     {
         $code = $request->resolveCode();
+        $mac = $request->normalizedMac();
 
         $device = Device::query()->firstOrCreate(
             ['code' => $code],
             [
                 'name' => $request->input('name') ?: ('Kumbung '.$code),
+                'mac' => $mac !== '' ? $mac : null,
                 'api_token' => Device::generateApiToken(),
             ]
         );
+
+        // Lengkapi MAC untuk perangkat lama yang belum menyimpannya.
+        if ($mac !== '' && ! $device->mac) {
+            $device->mac = $mac;
+            $device->save();
+        }
 
         return response()->json([
             'success' => true,
@@ -79,6 +88,7 @@ class DeviceController extends Controller
         MonitoringMode $modeService,
         DemoSimulator $demo,
         ExternalApiService $api,
+        EnergyService $energy,
     ): JsonResponse {
         $statusService->syncOfflineDevices();
 
@@ -114,22 +124,26 @@ class DeviceController extends Controller
             ->limit($limit)
             ->get()
             ->reverse()
-            ->values()
-            ->map(fn ($r) => [
-                'id' => $r->id,
-                'temperature' => $r->temperature,
-                'humidity' => $r->humidity,
-                'relay_temp_on' => $r->relay_temp_on,
-                'relay_rh_on' => $r->relay_rh_on,
-                'led_on' => $r->led_on,
-                'rssi' => $r->rssi,
-                'uptime' => $r->uptime,
-                'power_watt' => $r->power_watt,
-                'recorded_at' => $r->recorded_at->toIso8601String(),
-                'label' => $range === '7d'
-                    ? $r->recorded_at->format('d/m H:i')
-                    : $r->recorded_at->format('H:i:s'),
-            ]);
+            ->values();
+
+        $energyDeltas = $energy->energyDeltas($device);
+
+        $readings = $readings->map(fn ($r) => [
+            'id' => $r->id,
+            'temperature' => $r->temperature,
+            'humidity' => $r->humidity,
+            'relay_temp_on' => $r->relay_temp_on,
+            'relay_rh_on' => $r->relay_rh_on,
+            'led_on' => $r->led_on,
+            'rssi' => $r->rssi,
+            'uptime' => $r->uptime,
+            'power_watt' => $r->power_watt,
+            'energy_wh' => $energyDeltas[$r->id] ?? 0.0,
+            'recorded_at' => $r->recorded_at->toIso8601String(),
+            'label' => $range === '7d'
+                ? $r->recorded_at->format('d/m H:i')
+                : $r->recorded_at->format('H:i:s'),
+        ]);
 
         return response()->json([
             'success' => true,
@@ -148,7 +162,11 @@ class DeviceController extends Controller
                     'latest_relay_rh_on' => $device->latest_relay_rh_on,
                     'latest_led_on' => $device->latest_led_on,
                     'latest_rssi' => $device->latest_rssi,
+                    'latest_wifi_ssid' => $device->latest_wifi_ssid,
+                    'latest_wifi_speed' => $device->latest_wifi_speed,
                     'latest_uptime' => $device->latest_uptime,
+                    'energy_total_kwh' => $energy->energyKwh($device),
+                    'energy_today_kwh' => $energy->energyKwh($device, now()->startOfDay()),
                     'control_mode' => $device->control_mode,
                     'manual_relay_temp' => $device->manual_relay_temp,
                     'manual_relay_rh' => $device->manual_relay_rh,

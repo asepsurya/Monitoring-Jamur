@@ -25,7 +25,7 @@ class TelemetryController extends Controller
             ? Carbon::parse($validated['recorded_at'])
             : now();
 
-        $reading = DB::transaction(function () use ($device, $validated, $recordedAt, $statusService) {
+        $reading = DB::transaction(function () use ($device, $validated, $recordedAt, $statusService, $request) {
             $reading = SensorReading::create([
                 'device_id' => $device->id,
                 'temperature' => $validated['temperature'],
@@ -42,12 +42,15 @@ class TelemetryController extends Controller
             $device->update([
                 'status_online' => true,
                 'last_seen_at' => $recordedAt,
+                'last_ip' => $request->ip(),
                 'latest_temperature' => $validated['temperature'],
                 'latest_humidity' => $validated['humidity'],
                 'latest_relay_temp_on' => (bool) $validated['relay_temp_on'],
                 'latest_relay_rh_on' => (bool) $validated['relay_rh_on'],
                 'latest_led_on' => (bool) $validated['led_on'],
                 'latest_rssi' => $validated['rssi'] ?? $device->latest_rssi,
+                'latest_wifi_ssid' => $validated['wifi_ssid'] ?? $device->latest_wifi_ssid,
+                'latest_wifi_speed' => $validated['wifi_speed'] ?? $device->latest_wifi_speed,
                 'latest_uptime' => $validated['uptime'] ?? $device->latest_uptime,
             ]);
 

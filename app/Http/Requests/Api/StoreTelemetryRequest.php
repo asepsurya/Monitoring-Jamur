@@ -21,6 +21,8 @@ class StoreTelemetryRequest extends FormRequest
             'relay_rh_on' => ['required', 'boolean'],
             'led_on' => ['required', 'boolean'],
             'rssi' => ['nullable', 'integer', 'between:-120,0'],
+            'wifi_ssid' => ['nullable', 'string', 'max:64'],
+            'wifi_speed' => ['nullable', 'integer', 'between:0,10000'],
             'uptime' => ['nullable', 'integer', 'min:0'],
             'power_watt' => ['nullable', 'numeric', 'min:0'],
             'recorded_at' => ['nullable', 'date'],

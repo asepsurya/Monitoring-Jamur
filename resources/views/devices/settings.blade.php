@@ -118,9 +118,33 @@
                             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Mode Kontrol</label>
                             <select name="control_mode" id="control_mode"
                                     class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                                <option value="AUTO" @selected(old('control_mode', $device->control_mode) === 'AUTO')>AUTO (Otomatis berdasarkan ambang batas)</option>
+                                <option value="AUTO" @selected(old('control_mode', $device->control_mode) === 'AUTO')>AUTO (Default: Suhu + Kelembapan)</option>
+                                <option value="TEMP" @selected(old('control_mode', $device->control_mode) === 'TEMP')>MODE 1 — Suhu saja (Relay 1 oleh suhu)</option>
+                                <option value="TEMP_TIMED" @selected(old('control_mode', $device->control_mode) === 'TEMP_TIMED')>MODE 2 — Suhu + Timer (Relay 1 → Relay 2)</option>
                                 <option value="MANUAL" @selected(old('control_mode', $device->control_mode) === 'MANUAL')>MANUAL (Override langsung dari dashboard)</option>
                             </select>
+                            <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                Mode 1: suhu &ge; ON menyalakan Relay 1, &le; OFF mematikan. Mode 2: Relay 1 menyala selama durasi di bawah, lalu Relay 2 yang aktif.
+                            </p>
+                        </div>
+
+                        <div id="mode2-fields" class="space-y-3 {{ old('control_mode', $device->control_mode) === 'TEMP_TIMED' ? '' : 'hidden' }}">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Durasi Relay 1 (Mode 2, detik)</label>
+                                <input type="number" name="temp_relay_on_seconds" value="{{ old('temp_relay_on_seconds', $device->temp_relay_on_seconds) }}" required
+                                       class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">Berlaku hanya pada Mode 2. Setelah durasi habis, Relay 1 OFF dan Relay 2 ON.</p>
+                                <p class="mt-1 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+                                    Perhitungan: <strong>menit = detik &divide; 60</strong>. Contoh: 60 = 1 menit, 120 = 2 menit, 200 = 3 menit 20 detik, 300 = 5 menit.
+                                </p>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Durasi Relay 2 (Mode 2, detik)</label>
+                                <input type="number" name="temp_relay2_on_seconds" value="{{ old('temp_relay2_on_seconds', $device->temp_relay2_on_seconds) }}" required
+                                       class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                                <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">Setelah Relay 1 selesai, Relay 2 menyala selama durasi ini, lalu keduanya OFF (siklus selesai).</p>
+                            </div>
                         </div>
 
                         <div class="grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60 sm:grid-cols-2">
@@ -268,33 +292,6 @@ http.end();</textarea>
                     </div>
                 </div>
             </div>
-
-            {{-- Danger Zone: Delete Kumbung --}}
-            <div class="rounded-2xl border border-rose-200 bg-rose-50/50 p-4 shadow-sm dark:border-rose-900/60 dark:bg-rose-950/20 sm:p-6">
-                <div class="flex items-center gap-2">
-                    <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-100 text-rose-600 dark:bg-rose-950/70 dark:text-rose-400">
-                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                    </span>
-                    <h2 class="text-sm font-bold text-rose-800 dark:text-rose-300 sm:text-base">Hapus Kumbung</h2>
-                </div>
-                <p class="mt-1.5 text-xs text-rose-700/80 dark:text-rose-300/80">
-                    Menghapus perangkat <strong>{{ $device->name }}</strong> akan menghapus permanen seluruh riwayat pembacaan sensor dan peringatan terkait.
-                </p>
-                <form action="{{ route('devices.destroy', $device) }}" method="POST" class="mt-4"
-                      onsubmit="return confirm('Yakin ingin menghapus kumbung {{ $device->name }} ({{ $device->code }}) secara permanen?')">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit"
-                            class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 sm:w-auto">
-                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                        <span>Hapus Kumbung Ini</span>
-                    </button>
-                </form>
-            </div>
         </div>
     </div>
 @endsection
@@ -311,5 +308,14 @@ http.end();</textarea>
             setTimeout(() => btn.textContent = original, 1500);
         });
     }
+
+    (function () {
+        const mode = document.getElementById('control_mode');
+        const fields = document.getElementById('mode2-fields');
+        if (!mode || !fields) return;
+        const sync = () => fields.classList.toggle('hidden', mode.value !== 'TEMP_TIMED');
+        mode.addEventListener('change', sync);
+        sync();
+    })();
 </script>
 @endpush

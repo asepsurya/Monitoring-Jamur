@@ -5,15 +5,19 @@ namespace Database\Seeders;
 use App\Models\Device;
 use App\Models\DeviceAlert;
 use App\Models\SensorReading;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class DeviceSeeder extends Seeder
 {
     public function run(): void
     {
+        $demoUserId = User::query()->where('email', 'demo@jamursense.id')->value('id');
+
         $kumbung1 = Device::updateOrCreate(
             ['code' => 'KUMBUNG-01'],
             [
+                'user_id' => $demoUserId,
                 'name' => 'Kumbung Tiram Utama',
                 'location' => 'Blok Utara — Lembang',
                 'mushroom_type' => 'Jamur Tiram Putih',
@@ -35,6 +39,7 @@ class DeviceSeeder extends Seeder
         $kumbung2 = Device::updateOrCreate(
             ['code' => 'KUMBUNG-02'],
             [
+                'user_id' => $demoUserId,
                 'name' => 'Kumbung Kuping B',
                 'location' => 'Blok Selatan — Lembang',
                 'mushroom_type' => 'Jamur Kuping Hitam',
