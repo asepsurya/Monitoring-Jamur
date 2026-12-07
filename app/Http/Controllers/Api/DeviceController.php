@@ -8,7 +8,7 @@ use App\Http\Requests\Api\RegisterDeviceRequest;
 use App\Models\Device;
 use App\Services\DeviceStatusService;
 use App\Services\EnergyService;
-use App\Services\Monitoring\DemoSimulator;
+;
 use App\Services\Monitoring\ExternalApiService;
 use App\Services\Monitoring\MonitoringMode;
 use Illuminate\Http\JsonResponse;
@@ -86,7 +86,6 @@ class DeviceController extends Controller
         string $device_code,
         DeviceStatusService $statusService,
         MonitoringMode $modeService,
-        DemoSimulator $demo,
         ExternalApiService $api,
         EnergyService $energy,
     ): JsonResponse {
@@ -106,9 +105,6 @@ class DeviceController extends Controller
             if ($api->isConfigured()) {
                 $api->syncReadings($device, $range, $limit);
             }
-            $device->refresh();
-        } else {
-            $demo->tickFor($device);
             $device->refresh();
         }
 
