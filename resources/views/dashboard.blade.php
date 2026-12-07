@@ -852,6 +852,15 @@
                 };
             }
 
+            function makeAreaGradient(ctx, chartArea, rgb) {
+                if (!chartArea) return `rgba(${rgb}, 0.18)`;
+                const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                gradient.addColorStop(0, `rgba(${rgb}, 0.38)`);
+                gradient.addColorStop(0.65, `rgba(${rgb}, 0.12)`);
+                gradient.addColorStop(1, `rgba(${rgb}, 0.01)`);
+                return gradient;
+            }
+
             function initChart() {
                 const ctx = document.getElementById('telemetryChart').getContext('2d');
                 const colors = getChartColors();
@@ -866,23 +875,29 @@
                                 label: 'Suhu (°C)',
                                 data: [],
                                 borderColor: '#f59e0b',
-                                backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                                backgroundColor: (context) => makeAreaGradient(context.chart.ctx, context.chart.chartArea, '245, 158, 11'),
                                 yAxisID: 'yTemp',
-                                tension: 0.3,
-                                fill: true,
-                                borderWidth: isMobile ? 1.5 : 2,
-                                pointRadius: isMobile ? 1 : 2
+                                tension: 0.45,
+                                cubicInterpolationMode: 'monotone',
+                                fill: 'origin',
+                                borderWidth: isMobile ? 2 : 2.5,
+                                pointRadius: 0,
+                                pointHoverRadius: 5,
+                                pointHitRadius: 12
                             },
                             {
                                 label: 'Kelembapan (%)',
                                 data: [],
                                 borderColor: '#0ea5e9',
-                                backgroundColor: 'rgba(14, 165, 233, 0.12)',
+                                backgroundColor: (context) => makeAreaGradient(context.chart.ctx, context.chart.chartArea, '14, 165, 233'),
                                 yAxisID: 'yRh',
-                                tension: 0.3,
-                                fill: true,
-                                borderWidth: isMobile ? 1.5 : 2,
-                                pointRadius: isMobile ? 1 : 2
+                                tension: 0.45,
+                                cubicInterpolationMode: 'monotone',
+                                fill: 'origin',
+                                borderWidth: isMobile ? 2 : 2.5,
+                                pointRadius: 0,
+                                pointHoverRadius: 5,
+                                pointHitRadius: 12
                             }
                         ]
                     },
@@ -900,6 +915,16 @@
                                     padding: isMobile ? 10 : 16,
                                     font: { size: isMobile ? 10 : 11 }
                                 }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => {
+                                        const val = Number(context.parsed.y);
+                                        const unit = context.dataset.yAxisID === 'yRh' ? '%' : '°C';
+                                        const name = context.dataset.label.split(' ')[0];
+                                        return `${name}: ${Number.isFinite(val) ? val.toFixed(1) : '-'}${unit}`;
+                                    }
+                                }
                             }
                         },
                         scales: {
@@ -916,10 +941,12 @@
                             yTemp: {
                                 type: 'linear',
                                 position: 'left',
+                                grace: '10%',
                                 ticks: {
                                     color: colors.text,
+                                    precision: 0,
                                     font: { size: isMobile ? 9 : 10 },
-                                    callback: value => `${value}°`
+                                    callback: value => `${Math.round(Number(value))}°`
                                 },
                                 grid: { color: colors.grid },
                                 title: { display: !isMobile, text: 'Suhu (°C)', color: colors.text, font: { size: 11 } }
@@ -931,8 +958,9 @@
                                 max: 100,
                                 ticks: {
                                     color: colors.text,
+                                    precision: 0,
                                     font: { size: isMobile ? 9 : 10 },
-                                    callback: value => `${value}%`
+                                    callback: value => `${Math.round(Number(value))}%`
                                 },
                                 grid: { drawOnChartArea: false },
                                 title: { display: !isMobile, text: 'RH (%)', color: colors.text, font: { size: 11 } }
@@ -1029,14 +1057,14 @@
                 const tempCtx = document.getElementById('temp-spark').getContext('2d');
                 tempSpark = new Chart(tempCtx, {
                     type: 'line',
-                    data: { labels: [], datasets: [{ data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.15)', borderWidth: 1.5, fill: true, tension: 0.35, pointRadius: 0 }] },
+                    data: { labels: [], datasets: [{ data: [], borderColor: '#f59e0b', backgroundColor: (context) => makeAreaGradient(context.chart.ctx, context.chart.chartArea, '245, 158, 11'), borderWidth: 1.75, fill: 'origin', tension: 0.45, cubicInterpolationMode: 'monotone', pointRadius: 0 }] },
                     options: sparkOptions('#f59e0b')
                 });
 
                 const rhCtx = document.getElementById('rh-spark').getContext('2d');
                 rhSpark = new Chart(rhCtx, {
                     type: 'line',
-                    data: { labels: [], datasets: [{ data: [], borderColor: '#0ea5e9', backgroundColor: 'rgba(14,165,233,0.15)', borderWidth: 1.5, fill: true, tension: 0.35, pointRadius: 0 }] },
+                    data: { labels: [], datasets: [{ data: [], borderColor: '#0ea5e9', backgroundColor: (context) => makeAreaGradient(context.chart.ctx, context.chart.chartArea, '14, 165, 233'), borderWidth: 1.75, fill: 'origin', tension: 0.45, cubicInterpolationMode: 'monotone', pointRadius: 0 }] },
                     options: sparkOptions('#0ea5e9')
                 });
             }
@@ -1073,8 +1101,8 @@
                 chart.options.scales.yRh.title.display = !isMobile;
                 chart.options.scales.yRh.title.color = colors.text;
                 chart.data.datasets.forEach(ds => {
-                    ds.borderWidth = isMobile ? 1.5 : 2;
-                    ds.pointRadius = isMobile ? 1 : 2;
+                    ds.borderWidth = isMobile ? 2 : 2.5;
+                    ds.pointRadius = 0;
                 });
                 chart.update('none');
             }
@@ -1249,8 +1277,8 @@
                     document.getElementById('power-offline-note').className = `text-[10px] font-semibold ${isOnline ? 'hidden' : 'text-rose-600 dark:text-rose-400'}`;
 
                     chart.data.labels = readings.map(r => r.label);
-                    chart.data.datasets[0].data = readings.map(r => r.temperature);
-                    chart.data.datasets[1].data = readings.map(r => r.humidity);
+                    chart.data.datasets[0].data = readings.map(r => Number(Number(r.temperature).toFixed(1)));
+                    chart.data.datasets[1].data = readings.map(r => Number(Number(r.humidity).toFixed(1)));
                     chart.update('none');
                 } catch (err) {
                     console.error('Gagal mengambil data telemetri:', err);
@@ -1351,8 +1379,8 @@
                     data: {
                         labels,
                         datasets: [
-                            { label: 'Suhu (°C)', data: tempPoints, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.10)', borderWidth: 1.5, tension: 0.35, fill: true, pointRadius: 0 },
-                            { label: 'RH (%)', data: rhPoints, borderColor: '#0ea5e9', backgroundColor: 'rgba(14,165,233,0.10)', borderWidth: 1.5, tension: 0.35, fill: false, pointRadius: 0, yAxisID: 'y1' },
+                            { label: 'Suhu (°C)', data: tempPoints, borderColor: '#f59e0b', backgroundColor: (context) => makeAreaGradient(context.chart.ctx, context.chart.chartArea, '245, 158, 11'), borderWidth: 2, tension: 0.45, cubicInterpolationMode: 'monotone', fill: 'origin', pointRadius: 0 },
+                            { label: 'RH (%)', data: rhPoints, borderColor: '#0ea5e9', backgroundColor: (context) => makeAreaGradient(context.chart.ctx, context.chart.chartArea, '14, 165, 233'), borderWidth: 2, tension: 0.45, cubicInterpolationMode: 'monotone', fill: 'origin', pointRadius: 0, yAxisID: 'y1' },
                         ]
                     },
                     options: {
@@ -1363,8 +1391,8 @@
                         plugins: { legend: { display: true, position: 'bottom', labels: { color: colors.text, usePointStyle: true, boxWidth: 8, font: { size: 9 } } } },
                         scales: {
                             x: { ticks: { color: colors.text, maxTicksLimit: 5, font: { size: 8 } }, grid: { color: colors.grid } },
-                            y: { position: 'left', ticks: { color: '#f59e0b', font: { size: 8 } }, grid: { color: colors.grid }, title: { display: true, text: '°C', color: '#f59e0b', font: { size: 8 } } },
-                            y1: { position: 'right', min: 0, max: 100, ticks: { color: '#0ea5e9', font: { size: 8 } }, grid: { drawOnChartArea: false }, title: { display: true, text: '%', color: '#0ea5e9', font: { size: 8 } } }
+                            y: { position: 'left', grace: '10%', ticks: { color: '#f59e0b', precision: 0, font: { size: 8 }, callback: value => `${Math.round(Number(value))}°` }, grid: { color: colors.grid }, title: { display: true, text: '°C', color: '#f59e0b', font: { size: 8 } } },
+                            y1: { position: 'right', min: 0, max: 100, ticks: { color: '#0ea5e9', precision: 0, font: { size: 8 }, callback: value => `${Math.round(Number(value))}%` }, grid: { drawOnChartArea: false }, title: { display: true, text: '%', color: '#0ea5e9', font: { size: 8 } } }
                         }
                     }
                 });
