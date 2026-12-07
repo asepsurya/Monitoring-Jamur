@@ -176,6 +176,7 @@ unsigned long waktuMulaiPortal = 0;
 unsigned long waktuMulaiKonekBaru = 0;
 unsigned long waktuMulaiTesKonek = 0;
 unsigned long waktuTutupPortalSetelahSukses = 0;
+unsigned long waktuCekInternetTerakhir = 0;
 
 float suhuTerakhir = NAN;
 float lembapTerakhir = NAN;

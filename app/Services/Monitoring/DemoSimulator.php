@@ -28,12 +28,6 @@ class DemoSimulator
      */
     public function tickFor(Device $device): ?SensorReading
     {
-        $intervalMs = max(500, (int) config('monitoring.demo.interval_ms', 2500));
-
-        if ($device->last_seen_at && $device->last_seen_at->gt(now()->subMilliseconds($intervalMs))) {
-            return null;
-        }
-
         $config = config('monitoring.demo');
         $phase = ($device->id % 17) + (now()->timestamp / 12);
 
