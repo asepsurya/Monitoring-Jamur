@@ -136,13 +136,32 @@
         </div>
     @else
         {{-- Main KPI Cards --}}
+        @php
+            $isOnline = $activeDevice->isEffectivelyOnline();
+            $tempVal = $isOnline ? $activeDevice->latest_temperature : null;
+            $tempHigh = $isOnline && $tempVal !== null && $tempVal >= $activeDevice->temp_on_threshold;
+            $tempPct = $isOnline && $tempVal !== null ? min(100, max(0, ($tempVal / 70) * 100)) : 0;
+
+            $rhVal = $isOnline ? $activeDevice->latest_humidity : null;
+            $rhLow = $isOnline && $rhVal !== null && $rhVal < $activeDevice->rh_on_threshold;
+            $rhPct = $isOnline && $rhVal !== null ? min(100, max(0, $rhVal)) : 0;
+
+            $relayTempActive = $isOnline && $activeDevice->latest_relay_temp_on;
+            $relayRhActive = $isOnline && $activeDevice->latest_relay_rh_on;
+            $ledActive = $isOnline && $activeDevice->latest_led_on;
+
+            $latestPowerReading = $recentReadings->first();
+            $initialWatt = 0.0;
+            if ($isOnline) {
+                if ($latestPowerReading && $latestPowerReading->power_watt !== null) {
+                    $initialWatt = (float) $latestPowerReading->power_watt;
+                } else {
+                    $initialWatt = ($relayTempActive ? 60 : 0) + ($relayRhActive ? 45 : 0) + ($ledActive ? 5 : 0);
+                }
+            }
+        @endphp
         <div class="mb-5 grid grid-cols-2 gap-3 sm:mb-6 sm:gap-4 xl:grid-cols-4">
             {{-- Temperature Card --}}
-            @php
-                $tempVal = $activeDevice->latest_temperature;
-                $tempHigh = $tempVal !== null && $tempVal >= $activeDevice->temp_on_threshold;
-                $tempPct = $tempVal !== null ? min(100, max(0, ($tempVal / 70) * 100)) : 0;
-            @endphp
             <div
                 class="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
                 <div>
@@ -163,13 +182,13 @@
                         <div class="flex items-baseline gap-1 sm:gap-1.5">
                             <span id="card-temp"
                                 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                                {{ $tempVal !== null ? number_format($tempVal, 1) : '--' }}
+                                {{ $isOnline && $tempVal !== null ? number_format($tempVal, 1) : '-' }}
                             </span>
                             <span class="text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">°C</span>
                         </div>
                         <span id="temp-status-pill"
-                            class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $tempHigh ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' }}">
-                            {{ $tempHigh ? 'Tinggi' : 'Normal' }}
+                            class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{ !$isOnline ? 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' : ($tempHigh ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300') }}">
+                            {{ !$isOnline ? 'Offline' : ($tempHigh ? 'Tinggi' : 'Normal') }}
                         </span>
                     </div>
                 </div>
@@ -177,7 +196,7 @@
                 <div class="mt-3">
                     <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                         <div id="temp-bar"
-                            class="h-full rounded-full transition-all duration-500 {{ $tempHigh ? 'bg-rose-500' : 'bg-amber-500' }}"
+                            class="h-full rounded-full transition-all duration-500 {{ !$isOnline ? 'bg-slate-300 dark:bg-slate-700' : ($tempHigh ? 'bg-rose-500' : 'bg-amber-500') }}"
                             style="width: {{ $tempPct }}%"></div>
                     </div>
                     <p class="mt-2 text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
@@ -191,11 +210,6 @@
             </div>
 
             {{-- Humidity Card --}}
-            @php
-                $rhVal = $activeDevice->latest_humidity;
-                $rhLow = $rhVal !== null && $rhVal < $activeDevice->rh_on_threshold;
-                $rhPct = $rhVal !== null ? min(100, max(0, $rhVal)) : 0;
-            @endphp
             <div
                 class="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
                 <div>
@@ -215,13 +229,13 @@
                         <div class="flex items-baseline gap-1 sm:gap-1.5">
                             <span id="card-rh"
                                 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                                {{ $rhVal !== null ? number_format($rhVal, 1) : '--' }}
+                                {{ $isOnline && $rhVal !== null ? number_format($rhVal, 1) : '-' }}
                             </span>
                             <span class="text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">%</span>
                         </div>
                         <span id="rh-status-pill"
-                            class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $rhLow ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' }}">
-                            {{ $rhLow ? 'Kering' : 'Ideal' }}
+                            class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{ !$isOnline ? 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' : ($rhLow ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300') }}">
+                            {{ !$isOnline ? 'Offline' : ($rhLow ? 'Kering' : 'Ideal') }}
                         </span>
                     </div>
                 </div>
@@ -229,7 +243,7 @@
                 <div class="mt-3">
                     <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                         <div id="rh-bar"
-                            class="h-full rounded-full transition-all duration-500 {{ $rhLow ? 'bg-amber-500' : 'bg-sky-500' }}"
+                            class="h-full rounded-full transition-all duration-500 {{ !$isOnline ? 'bg-slate-300 dark:bg-slate-700' : ($rhLow ? 'bg-amber-500' : 'bg-sky-500') }}"
                             style="width: {{ $rhPct }}%"></div>
                     </div>
                     <p class="mt-2 text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
@@ -276,8 +290,8 @@
                         </span>
                         <span class="inline-flex items-center gap-1.5">
                             <span id="badge-relay-temp"
-                                class="rounded-full px-2.5 py-0.5 font-semibold {{ $activeDevice->latest_relay_temp_on ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' }}">
-                                {{ $activeDevice->latest_relay_temp_on ? 'ON' : 'OFF' }}
+                                class="rounded-full px-2.5 py-0.5 font-semibold {{ $relayTempActive ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' }}">
+                                {{ $relayTempActive ? 'ON' : 'OFF' }}
                             </span>
                             <button type="button" data-relay="temp"
                                 data-state="{{ $activeDevice->latest_relay_temp_on ? '0' : '1' }}"
@@ -298,8 +312,8 @@
                         </span>
                         <span class="inline-flex items-center gap-1.5">
                             <span id="badge-relay-rh"
-                                class="rounded-full px-2.5 py-0.5 font-semibold {{ $activeDevice->latest_relay_rh_on ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' }}">
-                                {{ $activeDevice->latest_relay_rh_on ? 'ON' : 'OFF' }}
+                                class="rounded-full px-2.5 py-0.5 font-semibold {{ $relayRhActive ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' }}">
+                                {{ $relayRhActive ? 'ON' : 'OFF' }}
                             </span>
                             <button type="button" data-relay="rh"
                                 data-state="{{ $activeDevice->latest_relay_rh_on ? '0' : '1' }}"
@@ -319,8 +333,8 @@
                             LED Indikator
                         </span>
                         <span id="badge-led"
-                            class="rounded-full px-2.5 py-0.5 font-semibold {{ $activeDevice->latest_led_on ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' }}">
-                            {{ $activeDevice->latest_led_on ? 'MENYALA' : 'MATI' }}
+                            class="rounded-full px-2.5 py-0.5 font-semibold {{ $ledActive ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' }}">
+                            {{ $ledActive ? 'MENYALA' : 'MATI' }}
                         </span>
                     </div>
                 </div>
@@ -342,7 +356,6 @@
                             <span
                                 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Perangkat</span>
                         </div>
-                        @php $isOnline = $activeDevice->isEffectivelyOnline(); @endphp
                         <span id="badge-online"
                             class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $isOnline ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300' }}">
                             <span
@@ -378,7 +391,25 @@
                                     d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01" />
                             </svg>
                             <span>RSSI: <strong id="rssi-text"
-                                    class="text-slate-800 dark:text-slate-100">{{ $activeDevice->latest_rssi !== null ? $activeDevice->latest_rssi . ' dBm' : '-' }}</strong></span>
+                                    class="text-slate-800 dark:text-slate-100">{{ $isOnline && $activeDevice->latest_rssi !== null ? $activeDevice->latest_rssi . ' dBm' : '-' }}</strong></span>
+                        </p>
+                        <p class="flex items-center gap-1.5">
+                            <svg class="h-3.5 w-3.5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.14 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+                            </svg>
+                            <span class="truncate">SSID: <strong id="wifi-ssid-text"
+                                    class="text-slate-800 dark:text-slate-100">{{ $activeDevice->latest_wifi_ssid ?? '-' }}</strong></span>
+                        </p>
+                        <p class="flex items-center gap-1.5">
+                            <svg class="h-3.5 w-3.5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                            <span>Kecepatan: <strong id="wifi-speed-text"
+                                    class="text-slate-800 dark:text-slate-100">{{ $isOnline && $activeDevice->latest_wifi_speed !== null ? $activeDevice->latest_wifi_speed . ' Mbps' : '-' }}</strong></span>
                         </p>
                         <p class="flex items-center gap-1.5">
                             <svg class="h-3.5 w-3.5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24"
@@ -479,6 +510,41 @@
                 </div>
             </div>
 
+            {{-- Energy Usage Cards --}}
+            <div class="mb-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40 sm:p-4">
+                <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                        <svg class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        Keterangan Penggunaan Energi
+                    </span>
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400">
+                        Satuan: Watt (daya sesaat) &bull; Wh / kWh (akumulasi energi)
+                    </span>
+                </div>
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
+                    <div class="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2.5 dark:border-indigo-900/60 dark:bg-indigo-950/30">
+                        <span class="block text-[10px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">Daya Aktif Saat Ini</span>
+                        <span class="mt-0.5 block text-lg font-bold text-slate-900 dark:text-white"><span id="energy-current-watt">{{ number_format($initialWatt, 1) }}</span> <span class="text-xs font-medium text-slate-500 dark:text-slate-400">W</span></span>
+                        <span id="energy-current-status" class="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">{{ $isOnline ? 'Beban aktuator aktif saat ini' : 'Perangkat offline (0 W)' }}</span>
+                    </div>
+                    <div class="rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2.5 dark:border-sky-900/60 dark:bg-sky-950/30">
+                        <span class="block text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-400">Energi Hari Ini</span>
+                        <span class="mt-0.5 block text-lg font-bold text-slate-900 dark:text-white"><span id="energy-today-kwh">{{ number_format($todayEnergyKwh, 3) }}</span> <span class="text-xs font-medium text-slate-500 dark:text-slate-400">kWh</span></span>
+                        <span class="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">Setara <span id="energy-today-wh">{{ number_format($todayEnergyKwh * 1000, 1) }}</span> Wh sejak pukul 00:00</span>
+                    </div>
+                    <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+                        <span class="block text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Energi Terpakai (Total)</span>
+                        <span class="mt-0.5 block text-lg font-bold text-slate-900 dark:text-white"><span id="energy-total-kwh">{{ number_format($totalEnergyKwh, 3) }}</span> <span class="text-xs font-medium text-slate-500 dark:text-slate-400">kWh</span></span>
+                        <span class="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">Total <span id="energy-total-wh">{{ number_format($totalEnergyKwh * 1000, 1) }}</span> Wh dari seluruh log</span>
+                    </div>
+                </div>
+                <p class="mt-2.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                    Keterangan: Penggunaan energi (Wh/kWh) dihitung dari rata-rata daya (<code class="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[10px] dark:bg-slate-700/70">power_watt</code>) antar pembacaan dikalikan durasi operasi. Saat perangkat offline, daya aktif dihentikan (0.0 W) dan angka suhu/kelembapan ditampilkan <code class="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[10px] dark:bg-slate-700/70">-</code>.
+                </p>
+            </div>
+
             <div class="relative h-52 w-full sm:h-80">
                 <canvas id="telemetryChart"></canvas>
             </div>
@@ -504,6 +570,8 @@
                                 <th class="py-2 pr-3 font-semibold">Waktu</th>
                                 <th class="py-2 px-2 font-semibold">Suhu</th>
                                 <th class="py-2 px-2 font-semibold">RH</th>
+                                <th class="py-2 px-2 font-semibold">Daya</th>
+                                <th class="py-2 px-2 font-semibold">Energi</th>
                                 <th class="py-2 px-2 font-semibold">Relay T</th>
                                 <th class="py-2 px-2 font-semibold">Relay RH</th>
                                 <th class="py-2 pl-2 font-semibold">LED</th>
@@ -521,7 +589,8 @@
                                     data-led="{{ $reading->led_on ? 'ON' : 'OFF' }}"
                                     data-rssi="{{ $reading->rssi !== null ? $reading->rssi . ' dBm' : '-' }}"
                                     data-uptime="{{ $reading->uptime !== null ? $reading->uptime . ' s' : '-' }}"
-                                    data-power="{{ $reading->power_watt !== null ? number_format($reading->power_watt, 1) . ' W' : '-' }}">
+                                    data-power="{{ $reading->power_watt !== null ? number_format($reading->power_watt, 1) . ' W' : '-' }}"
+                                    data-energy="{{ isset($energyDeltas[$reading->id]) ? number_format($energyDeltas[$reading->id], 2) . ' Wh' : '-' }}">
                                     <td class="whitespace-nowrap py-2.5 pr-3 text-slate-600 dark:text-slate-300">
                                         {{ $reading->recorded_at->format('d/m H:i:s') }}
                                     </td>
@@ -530,6 +599,12 @@
                                     </td>
                                     <td class="whitespace-nowrap py-2.5 px-2 font-semibold text-slate-900 dark:text-white">
                                         {{ number_format($reading->humidity, 1) }}%
+                                    </td>
+                                    <td class="whitespace-nowrap py-2.5 px-2 text-slate-600 dark:text-slate-300">
+                                        {{ $reading->power_watt !== null ? number_format($reading->power_watt, 1) . ' W' : '-' }}
+                                    </td>
+                                    <td class="whitespace-nowrap py-2.5 px-2 text-slate-600 dark:text-slate-300">
+                                        {{ isset($energyDeltas[$reading->id]) ? number_format($energyDeltas[$reading->id], 2) . ' Wh' : '-' }}
                                     </td>
                                     <td class="whitespace-nowrap py-2.5 px-2">
                                         <span
@@ -552,7 +627,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="py-6 text-center text-slate-400 dark:text-slate-500">Belum ada data
+                                    <td colspan="8" class="py-6 text-center text-slate-400 dark:text-slate-500">Belum ada data
                                         pembacaan sensor.</td>
                                 </tr>
                             @endforelse
@@ -592,26 +667,39 @@
                 {{-- Power Info --}}
                 <div
                     class="mt-4 rounded-xl border border-slate-100 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-800/30">
-                    <p class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Estimasi Daya Aktuator</p>
+                    <div class="mb-2 flex items-center justify-between gap-2">
+                        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Estimasi Daya Aktuator</p>
+                        <span id="power-offline-note" class="text-[10px] font-semibold {{ $isOnline ? 'hidden' : 'text-rose-600 dark:text-rose-400' }}">Offline (0 W)</span>
+                    </div>
                     <div class="grid grid-cols-3 gap-3">
                         <div class="rounded-lg bg-white p-2.5 text-center shadow-sm dark:bg-slate-900">
                             <p class="text-[10px] text-slate-500 dark:text-slate-400">Relay Suhu</p>
-                            <p id="power-relay-temp" class="mt-0.5 text-sm font-bold text-amber-600 dark:text-amber-400">0 W</p>
+                            <p id="power-relay-temp" class="mt-0.5 text-sm font-bold text-amber-600 dark:text-amber-400">{{ $relayTempActive ? '60 W' : '0 W' }}</p>
                         </div>
                         <div class="rounded-lg bg-white p-2.5 text-center shadow-sm dark:bg-slate-900">
                             <p class="text-[10px] text-slate-500 dark:text-slate-400">Relay RH</p>
-                            <p id="power-relay-rh" class="mt-0.5 text-sm font-bold text-sky-600 dark:text-sky-400">0 W</p>
+                            <p id="power-relay-rh" class="mt-0.5 text-sm font-bold text-sky-600 dark:text-sky-400">{{ $relayRhActive ? '45 W' : '0 W' }}</p>
                         </div>
                         <div class="rounded-lg bg-white p-2.5 text-center shadow-sm dark:bg-slate-900">
                             <p class="text-[10px] text-slate-500 dark:text-slate-400">LED</p>
-                            <p id="power-led" class="mt-0.5 text-sm font-bold text-emerald-600 dark:text-emerald-400">0 W</p>
+                            <p id="power-led" class="mt-0.5 text-sm font-bold text-emerald-600 dark:text-emerald-400">{{ $ledActive ? '5 W' : '0 W' }}</p>
                         </div>
                     </div>
                     <div
                         class="mt-2.5 flex items-center justify-between rounded-lg bg-white px-3 py-2 shadow-sm dark:bg-slate-900">
                         <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Total Daya Aktif</span>
-                        <span id="power-total" class="text-base font-bold text-slate-900 dark:text-white">0 W</span>
+                        <span id="power-total" class="text-base font-bold text-slate-900 dark:text-white">{{ number_format($initialWatt, 1) }} W</span>
+                    </div>
+                    <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+                        <div class="flex items-center justify-between rounded-lg bg-white px-3 py-2 shadow-sm dark:bg-slate-900">
+                            <span class="text-slate-500 dark:text-slate-400">Hari Ini</span>
+                            <span id="power-energy-today" class="font-bold text-sky-600 dark:text-sky-400">{{ number_format($todayEnergyKwh, 3) }} kWh</span>
+                        </div>
+                        <div class="flex items-center justify-between rounded-lg bg-white px-3 py-2 shadow-sm dark:bg-slate-900">
+                            <span class="text-slate-500 dark:text-slate-400">Total</span>
+                            <span id="power-energy-total" class="font-bold text-emerald-600 dark:text-emerald-400">{{ number_format($totalEnergyKwh, 3) }} kWh</span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -681,6 +769,11 @@
                     <dt class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Daya
                     </dt>
                     <dd id="detail-power" class="mt-0.5 font-semibold text-indigo-600 dark:text-indigo-400">-</dd>
+                </div>
+                <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                    <dt class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Energi
+                    </dt>
+                    <dd id="detail-energy" class="mt-0.5 font-semibold text-emerald-600 dark:text-emerald-400">-</dd>
                 </div>
             </dl>
             <div class="mt-4 flex justify-end">
@@ -1013,6 +1106,45 @@
                 document.getElementById('stat-rh-avg').textContent = `${avg(rhs)} %`;
             }
 
+            function fmtTime(iso) {
+                const d = new Date(iso);
+                const p = n => String(n).padStart(2, '0');
+                return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+            }
+
+            function renderReadingsTable(readings) {
+                const tbody = document.getElementById('readings-table-body');
+                if (!tbody) return;
+                const recent = readings.slice(-10).reverse();
+                if (!recent.length) {
+                    tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400 dark:text-slate-500">Belum ada data pembacaan sensor.</td></tr>`;
+                    return;
+                }
+                const badge = (on, onCls) => `<span class="rounded px-1.5 py-0.5 font-semibold ${on ? onCls : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}">${on ? 'ON' : 'OFF'}</span>`;
+                tbody.innerHTML = recent.map(r => {
+                    const power = (r.power_watt !== null && r.power_watt !== undefined) ? Number(r.power_watt).toFixed(1) + ' W' : '-';
+                    const energy = (r.energy_wh !== null && r.energy_wh !== undefined) ? Number(r.energy_wh).toFixed(2) + ' Wh' : '-';
+                    const time = fmtTime(r.recorded_at);
+                    return `<tr class="reading-row cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                        data-recorded="${r.recorded_at}" data-time="${time}"
+                        data-temperature="${Number(r.temperature).toFixed(1)}" data-humidity="${Number(r.humidity).toFixed(1)}"
+                        data-relay-temp="${r.relay_temp_on ? 'ON' : 'OFF'}" data-relay-rh="${r.relay_rh_on ? 'ON' : 'OFF'}"
+                        data-led="${r.led_on ? 'ON' : 'OFF'}"
+                        data-rssi="${(r.rssi !== null && r.rssi !== undefined) ? r.rssi + ' dBm' : '-'}"
+                        data-uptime="${(r.uptime !== null && r.uptime !== undefined) ? r.uptime + ' s' : '-'}"
+                        data-power="${power}" data-energy="${energy}">
+                        <td class="whitespace-nowrap py-2.5 pr-3 text-slate-600 dark:text-slate-300">${time}</td>
+                        <td class="whitespace-nowrap py-2.5 px-2 font-semibold text-slate-900 dark:text-white">${Number(r.temperature).toFixed(1)}°C</td>
+                        <td class="whitespace-nowrap py-2.5 px-2 font-semibold text-slate-900 dark:text-white">${Number(r.humidity).toFixed(1)}%</td>
+                        <td class="whitespace-nowrap py-2.5 px-2 text-slate-600 dark:text-slate-300">${power}</td>
+                        <td class="whitespace-nowrap py-2.5 px-2 text-slate-600 dark:text-slate-300">${energy}</td>
+                        <td class="whitespace-nowrap py-2.5 px-2">${badge(r.relay_temp_on, 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300')}</td>
+                        <td class="whitespace-nowrap py-2.5 px-2">${badge(r.relay_rh_on, 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300')}</td>
+                        <td class="whitespace-nowrap py-2.5 pl-2">${badge(r.led_on, 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300')}</td>
+                    </tr>`;
+                }).join('');
+            }
+
             async function fetchTelemetry() {
                 try {
                     const res = await fetch(`/api/v1/devices/${encodeURIComponent(deviceCode)}/readings?range=${currentRange}`);
@@ -1021,41 +1153,66 @@
                     const { device, readings } = json.data;
                     latestReadings = readings;
 
-                    const temp = device.latest_temperature !== null ? Number(device.latest_temperature) : null;
-                    const rh = device.latest_humidity !== null ? Number(device.latest_humidity) : null;
+                    const isOnline = Boolean(device.status_online);
+                    const totalKwh = Number(device.energy_total_kwh ?? 0);
+                    const todayKwh = Number(device.energy_today_kwh ?? 0);
 
-                    document.getElementById('card-temp').textContent = temp !== null ? temp.toFixed(1) : '--';
-                    document.getElementById('card-rh').textContent = rh !== null ? rh.toFixed(1) : '--';
+                    document.getElementById('energy-total-kwh').textContent = totalKwh.toFixed(3);
+                    document.getElementById('energy-total-wh').textContent = (totalKwh * 1000).toFixed(1);
+                    document.getElementById('energy-today-kwh').textContent = todayKwh.toFixed(3);
+                    document.getElementById('energy-today-wh').textContent = (todayKwh * 1000).toFixed(1);
+                    document.getElementById('power-energy-total').textContent = `${totalKwh.toFixed(3)} kWh`;
+                    document.getElementById('power-energy-today').textContent = `${todayKwh.toFixed(3)} kWh`;
+
+                    renderReadingsTable(readings);
+
+                    const temp = isOnline && device.latest_temperature !== null ? Number(device.latest_temperature) : null;
+                    const rh = isOnline && device.latest_humidity !== null ? Number(device.latest_humidity) : null;
+
+                    document.getElementById('card-temp').textContent = temp !== null ? temp.toFixed(1) : '-';
+                    document.getElementById('card-rh').textContent = rh !== null ? rh.toFixed(1) : '-';
                     document.getElementById('last-seen-text').textContent = device.last_seen_human || 'Belum ada data';
-                    document.getElementById('rssi-text').textContent = device.latest_rssi !== null ? `${device.latest_rssi} dBm` : '-';
+                    document.getElementById('rssi-text').textContent = isOnline && device.latest_rssi !== null ? `${device.latest_rssi} dBm` : '-';
+                    document.getElementById('wifi-ssid-text').textContent = device.latest_wifi_ssid || '-';
+                    document.getElementById('wifi-speed-text').textContent = isOnline && device.latest_wifi_speed !== null && device.latest_wifi_speed !== undefined ? `${device.latest_wifi_speed} Mbps` : '-';
 
-                    if (temp !== null) {
+                    const tempPill = document.getElementById('temp-status-pill');
+                    const tempBar = document.getElementById('temp-bar');
+                    if (isOnline && temp !== null) {
                         const tempHigh = temp >= device.thresholds.temp_on;
-                        const pill = document.getElementById('temp-status-pill');
-                        pill.textContent = tempHigh ? 'Tinggi' : 'Normal';
-                        pill.className = `rounded-full px-2 py-0.5 text-[10px] font-semibold ${tempHigh ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'}`;
-                        const bar = document.getElementById('temp-bar');
-                        bar.style.width = `${Math.min(100, Math.max(0, (temp / 70) * 100))}%`;
-                        bar.className = `h-full rounded-full transition-all duration-500 ${tempHigh ? 'bg-rose-500' : 'bg-amber-500'}`;
+                        tempPill.textContent = tempHigh ? 'Tinggi' : 'Normal';
+                        tempPill.className = `rounded-full px-2 py-0.5 text-[10px] font-semibold ${tempHigh ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'}`;
+                        tempBar.style.width = `${Math.min(100, Math.max(0, (temp / 70) * 100))}%`;
+                        tempBar.className = `h-full rounded-full transition-all duration-500 ${tempHigh ? 'bg-rose-500' : 'bg-amber-500'}`;
+                    } else {
+                        tempPill.textContent = 'Offline';
+                        tempPill.className = 'rounded-full px-2 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
+                        tempBar.style.width = '0%';
+                        tempBar.className = 'h-full rounded-full transition-all duration-500 bg-slate-300 dark:bg-slate-700';
                     }
 
-                    if (rh !== null) {
+                    const rhPill = document.getElementById('rh-status-pill');
+                    const rhBar = document.getElementById('rh-bar');
+                    if (isOnline && rh !== null) {
                         const rhLow = rh < device.thresholds.rh_on;
-                        const pill = document.getElementById('rh-status-pill');
-                        pill.textContent = rhLow ? 'Kering' : 'Ideal';
-                        pill.className = `rounded-full px-2 py-0.5 text-[10px] font-semibold ${rhLow ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'}`;
-                        const bar = document.getElementById('rh-bar');
-                        bar.style.width = `${Math.min(100, Math.max(0, rh))}%`;
-                        bar.className = `h-full rounded-full transition-all duration-500 ${rhLow ? 'bg-amber-500' : 'bg-sky-500'}`;
+                        rhPill.textContent = rhLow ? 'Kering' : 'Ideal';
+                        rhPill.className = `rounded-full px-2 py-0.5 text-[10px] font-semibold ${rhLow ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'}`;
+                        rhBar.style.width = `${Math.min(100, Math.max(0, rh))}%`;
+                        rhBar.className = `h-full rounded-full transition-all duration-500 ${rhLow ? 'bg-amber-500' : 'bg-sky-500'}`;
+                    } else {
+                        rhPill.textContent = 'Offline';
+                        rhPill.className = 'rounded-full px-2 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
+                        rhBar.style.width = '0%';
+                        rhBar.className = 'h-full rounded-full transition-all duration-500 bg-slate-300 dark:bg-slate-700';
                     }
 
                     updateSummaryStats(readings);
                     updateInfoCharts(readings);
                     updateSparklines(readings);
 
-                    setBadge(document.getElementById('badge-relay-temp'), device.latest_relay_temp_on, 'ON', 'OFF', 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300');
-                    setBadge(document.getElementById('badge-relay-rh'), device.latest_relay_rh_on, 'ON', 'OFF', 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300');
-                    setBadge(document.getElementById('badge-led'), device.latest_led_on, 'MENYALA', 'MATI');
+                    setBadge(document.getElementById('badge-relay-temp'), isOnline && device.latest_relay_temp_on, 'ON', 'OFF', 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300');
+                    setBadge(document.getElementById('badge-relay-rh'), isOnline && device.latest_relay_rh_on, 'ON', 'OFF', 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300');
+                    setBadge(document.getElementById('badge-led'), isOnline && device.latest_led_on, 'MENYALA', 'MATI');
 
                     document.querySelectorAll('.relay-toggle').forEach(btn => {
                         const isOn = btn.dataset.relay === 'temp' ? device.latest_relay_temp_on : device.latest_relay_rh_on;
@@ -1070,21 +1227,26 @@
                     });
 
                     const onlineBadge = document.getElementById('badge-online');
-                    onlineBadge.innerHTML = `<span class="h-2 w-2 rounded-full ${device.status_online ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-rose-600 dark:bg-rose-400'}"></span> ${device.status_online ? 'ONLINE' : 'OFFLINE'}`;
-                    onlineBadge.className = `inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${device.status_online ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300'}`;
+                    onlineBadge.innerHTML = `<span class="h-2 w-2 rounded-full ${isOnline ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-rose-600 dark:bg-rose-400'}"></span> ${isOnline ? 'ONLINE' : 'OFFLINE'}`;
+                    onlineBadge.className = `inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${isOnline ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300'}`;
 
                     const WATTS = { relayTemp: 60, relayRh: 45, led: 5 };
-                    const relayTempOn = device.latest_relay_temp_on ? WATTS.relayTemp : 0;
-                    const relayRhOn = device.latest_relay_rh_on ? WATTS.relayRh : 0;
-                    const ledOn = device.latest_led_on ? WATTS.led : 0;
+                    const relayTempOn = (isOnline && device.latest_relay_temp_on) ? WATTS.relayTemp : 0;
+                    const relayRhOn = (isOnline && device.latest_relay_rh_on) ? WATTS.relayRh : 0;
+                    const ledOn = (isOnline && device.latest_led_on) ? WATTS.led : 0;
                     document.getElementById('power-relay-temp').textContent = `${relayTempOn} W`;
                     document.getElementById('power-relay-rh').textContent = `${relayRhOn} W`;
                     document.getElementById('power-led').textContent = `${ledOn} W`;
                     const lastReading = readings.length ? readings[readings.length - 1] : null;
-                    const realPower = lastReading && lastReading.power_watt !== null && lastReading.power_watt !== undefined
-                        ? Number(lastReading.power_watt)
-                        : (relayTempOn + relayRhOn + ledOn);
+                    const realPower = isOnline
+                        ? (lastReading && lastReading.power_watt !== null && lastReading.power_watt !== undefined
+                            ? Number(lastReading.power_watt)
+                            : (relayTempOn + relayRhOn + ledOn))
+                        : 0.0;
                     document.getElementById('power-total').textContent = `${realPower.toFixed(1)} W`;
+                    document.getElementById('energy-current-watt').textContent = realPower.toFixed(1);
+                    document.getElementById('energy-current-status').textContent = isOnline ? 'Beban aktuator aktif saat ini' : 'Perangkat offline (0 W)';
+                    document.getElementById('power-offline-note').className = `text-[10px] font-semibold ${isOnline ? 'hidden' : 'text-rose-600 dark:text-rose-400'}`;
 
                     chart.data.labels = readings.map(r => r.label);
                     chart.data.datasets[0].data = readings.map(r => r.temperature);
@@ -1208,21 +1370,22 @@
                 });
             }
 
-            document.querySelectorAll('.reading-row').forEach(row => {
-                row.addEventListener('click', () => {
-                    const set = (id, val) => document.getElementById(id).textContent = val || '-';
-                    set('detail-time', row.dataset.time);
-                    set('detail-temperature', row.dataset.temperature);
-                    set('detail-humidity', row.dataset.humidity);
-                    set('detail-relay-temp', row.dataset.relayTemp);
-                    set('detail-relay-rh', row.dataset.relayRh);
-                    set('detail-led', row.dataset.led);
-                    set('detail-rssi', row.dataset.rssi);
-                    set('detail-uptime', row.dataset.uptime);
-                    set('detail-power', row.dataset.power);
-                    renderDetailChart(row.dataset.recorded);
-                    document.getElementById('reading-detail-modal').classList.remove('hidden');
-                });
+            document.getElementById('readings-table-body').addEventListener('click', (e) => {
+                const row = e.target.closest('.reading-row');
+                if (!row) return;
+                const set = (id, val) => document.getElementById(id).textContent = val || '-';
+                set('detail-time', row.dataset.time);
+                set('detail-temperature', row.dataset.temperature);
+                set('detail-humidity', row.dataset.humidity);
+                set('detail-relay-temp', row.dataset.relayTemp);
+                set('detail-relay-rh', row.dataset.relayRh);
+                set('detail-led', row.dataset.led);
+                set('detail-rssi', row.dataset.rssi);
+                set('detail-uptime', row.dataset.uptime);
+                set('detail-power', row.dataset.power);
+                set('detail-energy', row.dataset.energy);
+                renderDetailChart(row.dataset.recorded);
+                document.getElementById('reading-detail-modal').classList.remove('hidden');
             });
 
             initChart();
